@@ -208,31 +208,44 @@ async function decodeBlob(context: BaseAudioContext, blob: Blob) {
   return context.decodeAudioData(await blob.arrayBuffer());
 }
 
-function isMobileAudioRuntime() {
-  if (typeof navigator === "undefined") return false;
-  return /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
-}
-
-function speedUpAudioBuffer(context: BaseAudioContext, buffer: AudioBuffer, speed: number) {
+function timeStretchAudioBuffer(context: BaseAudioContext, buffer: AudioBuffer, speed: number) {
   if (speed <= 1.01) return buffer;
 
   const nextLength = Math.max(1, Math.ceil(buffer.length / speed));
-  const spedBuffer = context.createBuffer(buffer.numberOfChannels, nextLength, buffer.sampleRate);
+  const stretchedBuffer = context.createBuffer(buffer.numberOfChannels, nextLength, buffer.sampleRate);
+  const frameSize = 2048;
+  const synthesisHop = 512;
+  const analysisHop = synthesisHop * speed;
+  const window = new Float32Array(frameSize);
+  const normalization = new Float32Array(nextLength);
+
+  for (let index = 0; index < frameSize; index += 1) {
+    window[index] = 0.5 - 0.5 * Math.cos((2 * Math.PI * index) / (frameSize - 1));
+  }
 
   for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
     const input = buffer.getChannelData(channel);
-    const output = spedBuffer.getChannelData(channel);
+    const output = stretchedBuffer.getChannelData(channel);
+
+    for (let frame = 0; ; frame += 1) {
+      const inputStart = Math.round(frame * analysisHop);
+      const outputStart = frame * synthesisHop;
+      if (inputStart >= input.length || outputStart >= nextLength) break;
+
+      const available = Math.min(frameSize, input.length - inputStart, nextLength - outputStart);
+      for (let index = 0; index < available; index += 1) {
+        const weight = window[index];
+        output[outputStart + index] += input[inputStart + index] * weight;
+        if (channel === 0) normalization[outputStart + index] += weight;
+      }
+    }
 
     for (let index = 0; index < nextLength; index += 1) {
-      const sourceIndex = Math.min(input.length - 1, index * speed);
-      const leftIndex = Math.floor(sourceIndex);
-      const rightIndex = Math.min(input.length - 1, leftIndex + 1);
-      const blend = sourceIndex - leftIndex;
-      output[index] = input[leftIndex] * (1 - blend) + input[rightIndex] * blend;
+      if (normalization[index] > 0.0001) output[index] /= normalization[index];
     }
   }
 
-  return spedBuffer;
+  return stretchedBuffer;
 }
 
 function createNoiseBuffer(context: BaseAudioContext, duration: number, ambience: Ambience) {
@@ -630,7 +643,11 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
 
   function updateVoiceSpeed(nextSpeed: number) {
     setVoiceSpeed(nextSpeed);
-    previewRef.current?.voiceAudios?.forEach((audio) => { audio.playbackRate = nextSpeed; });
+    previewRef.current?.voiceAudios?.forEach((audio) => {
+      audio.preservesPitch = true;
+      (audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
+      audio.playbackRate = nextSpeed;
+    });
   }
 
   function updateSoundVolume(nextVolume: number) {
@@ -1247,6 +1264,8 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
         const gain = context.createGain();
         const pan = context.createStereoPanner();
         audio.loop = true;
+        audio.preservesPitch = true;
+        (audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
         audio.playbackRate = voiceSpeed;
         gain.gain.value = perLayerVolume;
         pan.pan.value = previewLayerCount === 1 ? 0 : -previewLayerSpread + (2 * previewLayerSpread * layer) / Math.max(1, previewLayerCount - 1);
@@ -1289,14 +1308,13 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
       await voiceContext.close();
     }
 
-    const useMobileSpeedBuffer = Boolean(voiceBuffer && isMobileAudioRuntime() && voiceSpeed > 1.01);
-    if (voiceBuffer && useMobileSpeedBuffer) {
+    if (voiceBuffer && voiceSpeed > 1.01) {
       const speedContext = new OfflineAudioContext(
         voiceBuffer.numberOfChannels,
         Math.max(1, Math.ceil(voiceBuffer.length / voiceSpeed)),
         voiceBuffer.sampleRate
       );
-      voiceBuffer = speedUpAudioBuffer(speedContext, voiceBuffer, voiceSpeed);
+      voiceBuffer = timeStretchAudioBuffer(speedContext, voiceBuffer, voiceSpeed);
       renderVoiceSpeed = 1;
     }
 
