@@ -64,7 +64,6 @@ export async function POST(request: Request) {
     const checkout = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
-      adaptive_pricing: { enabled: false },
       line_items: [{ price: price.id, quantity: 1 }],
       metadata,
       client_reference_id: user.id,
