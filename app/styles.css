@@ -6600,7 +6600,13 @@ select:hover {
 .studio-pricing {
   min-height: 100dvh;
   color: #f9f6ff;
-  background: #101015;
+  background:
+    radial-gradient(circle at 16% 0%, rgba(155, 92, 255, 0.13), transparent 30%),
+    radial-gradient(circle at 82% 14%, rgba(103, 232, 249, 0.08), transparent 28%),
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(135deg, #07080e, #0c0b18);
+  background-size: auto, auto, 40px 40px, 40px 40px, auto;
   color-scheme: dark;
 }
 
@@ -6705,9 +6711,31 @@ select:hover {
 }
 
 .pricing-period small {
-  color: #dfc5ff;
-  font-size: 11px;
+  padding: 3px 7px;
+  border: 1px solid #6be5a958;
+  border-radius: 5px;
+  background: #102b21;
+  color: #8cf5b9;
+  font-size: 15px;
+  font-weight: 850;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pricing-intro > * {
+    animation: studio-pricing-enter 480ms cubic-bezier(.2,.8,.2,1) both;
+  }
+  .pricing-intro > :nth-child(n + 3) { animation-delay: 80ms; }
+  .pricing-amount strong { animation: studio-pricing-enter 260ms ease-out both; }
+  .pricing-period label > span,
+  .pricing-checkout .primary-button { transition: background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+  .pricing-period label:hover > span { background-color: #342448; }
+  .pricing-checkout .primary-button:hover:not(:disabled) { transform: translateY(-2px); }
+}
+
+@keyframes studio-pricing-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .pricing-amount {

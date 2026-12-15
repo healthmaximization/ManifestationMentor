@@ -70,10 +70,10 @@ export default function StudioPricing({ signedIn, hasPro = false, onClose }: {
         <fieldset className="pricing-period" disabled={busy}>
           <legend className="pricing-sr-only">Billing period</legend>
           <label><input type="radio" name="studio-period" checked={!yearly} onChange={() => { setPeriod("monthly"); setError(""); }} /><span>Monthly</span></label>
-          <label><input type="radio" name="studio-period" checked={yearly} onChange={() => { setPeriod("yearly"); setError(""); }} /><span>Yearly <small>Save $129</small></span></label>
+          <label><input type="radio" name="studio-period" checked={yearly} onChange={() => { setPeriod("yearly"); setError(""); }} /><span>Yearly <small>Save 57%</small></span></label>
         </fieldset>
         <div className="pricing-amount" aria-live="polite">
-          <strong>{yearly ? "$99" : "$19"}</strong>
+          <strong key={period}>{yearly ? "$99" : "$19"}</strong>
           <span>USD / {yearly ? "year" : "month"}</span>
         </div>
         <div className="pricing-checkout">
