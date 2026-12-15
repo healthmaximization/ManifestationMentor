@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, Crown, Headphones, Layers3, Mail, Sparkles, Wand2 } from "lucide-react";
 import BrandLogo from "@/components/brand-logo";
-import { SKOOL_COMMUNITY_URL } from "@/lib/links";
+import { SUPPORT_URL } from "@/lib/links";
 
 const steps = [
   { icon: Sparkles, title: "Choose the topic", text: "Start with the subject you want your subliminal to focus on." },
@@ -68,14 +68,21 @@ export default function SublimifyLanding({ userEmail = "", accountLabel = "", ha
           <strong>Subliminal Academy</strong>
         </div>
         {signedIn ? (
-          <Link className="landing-account-button" href="/studio" onClick={() => setLeaving(true)} aria-label="Open your Subliminal Studio account">
-            <span className="avatar">{initials}</span>
-            <span className="account-email">{displayAccount}</span>
-            <span className={hasPro ? "plan-badge pro" : "plan-badge free"}>
-              {hasPro ? <Crown size={13} /> : null}
-              {hasPro ? "PRO" : "LITE"}
-            </span>
-          </Link>
+          <div className="landing-account-actions">
+            <Link className="landing-account-button" href="/studio" onClick={() => setLeaving(true)} aria-label="Open your Subliminal Studio account">
+              <span className="avatar">{initials}</span>
+              <span className="account-email">{displayAccount}</span>
+              <span className={hasPro ? "plan-badge pro" : "plan-badge free"}>
+                {hasPro ? <Crown size={13} /> : null}
+                {hasPro ? "PRO" : "LITE"}
+              </span>
+            </Link>
+            {!hasPro && (
+              <Link className="primary-button account-upgrade-button" href="/studio?upgrade=1" onClick={() => setLeaving(true)} aria-label="Upgrade to Pro">
+                <Crown size={16} aria-hidden="true" /> Upgrade
+              </Link>
+            )}
+          </div>
         ) : (
           <Link className="secondary-button landing-login-button" href="/login?next=%2Fstudio" onClick={() => setLeaving(true)}>
             Log in
@@ -139,7 +146,7 @@ export default function SublimifyLanding({ userEmail = "", accountLabel = "", ha
 
       <footer className="landing-contact">
         <span>Need help or have a question?</span>
-        <a href={SKOOL_COMMUNITY_URL} target="_blank" rel="noreferrer">
+        <a href={SUPPORT_URL}>
           <Mail size={16} />
           Contact support
         </a>

@@ -12,10 +12,12 @@ export async function hasProductAccess(
   if (isOwner(user.email)) return true;
 
   const { data } = await supabase
-    .from("profiles")
-    .select("membership")
-    .eq("id", user.id)
+    .from("studio_stripe_subscriptions")
+    .select("subscription_id")
+    .eq("user_id", user.id)
+    .eq("active", true)
+    .limit(1)
     .maybeSingle();
 
-  return data?.membership === "pro";
+  return Boolean(data);
 }

@@ -24,6 +24,8 @@ type SubliminalProjectMetadata = {
   fileName?: string;
   fileSize?: number;
   mimeType?: string;
+  script?: string;
+  binauralRange?: string;
 };
 
 function normalizeMetadata(value: unknown): SubliminalProjectMetadata {
@@ -39,6 +41,8 @@ function normalizeMetadata(value: unknown): SubliminalProjectMetadata {
     voiceSource: typeof metadata.voiceSource === "string" ? metadata.voiceSource : undefined,
     voiceVolume: typeof metadata.voiceVolume === "number" ? metadata.voiceVolume : undefined,
     voiceSpeed: typeof metadata.voiceSpeed === "number" ? metadata.voiceSpeed : undefined,
+    script: typeof metadata.script === "string" ? metadata.script : undefined,
+    binauralRange: typeof metadata.binauralRange === "string" ? metadata.binauralRange : undefined,
     layerCount: typeof metadata.layerCount === "number" ? metadata.layerCount : undefined,
     layerOffset: typeof metadata.layerOffset === "number" ? metadata.layerOffset : undefined,
     layerSpread: typeof metadata.layerSpread === "number" ? metadata.layerSpread : undefined,
@@ -83,6 +87,13 @@ async function toClientProject(
     binaural: metadata.binaural ?? false,
     imported: metadata.importSource === "upload",
     fileName: metadata.fileName,
+    script: metadata.script ?? "",
+    mix: {
+      voiceSource: metadata.voiceSource, voiceVolume: metadata.voiceVolume, voiceSpeed: metadata.voiceSpeed,
+      layerCount: metadata.layerCount, layerOffset: metadata.layerOffset, layerSpread: metadata.layerSpread,
+      soundVolume: metadata.soundVolume, beatVolume: metadata.beatVolume, binauralRange: metadata.binauralRange,
+      musicFileName: metadata.musicFileName
+    },
     audioUrl: signed.data?.signedUrl ?? null
   };
 }
@@ -110,7 +121,51 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ projects: await Promise.all((data ?? []).map((project) => toClientProject(project, admin))) });
+  const projects = await Promise.all((data ?? []).map((project) => toClientProject(project, admin)));
+  const legacyIds = projects.filter((project) => !project.imported && !project.script).map((project) => project.id);
+  if (legacyIds.length) {
+    const { data: scripts, error: scriptError } = await supabase.from("subliminal_scripts")
+      .select("project_id,script_text").eq("user_id", user.id).in("project_id", legacyIds).order("created_at", { ascending: false });
+    if (scriptError) return NextResponse.json({ error: "Could not load affirmation scripts." }, { status: 500 });
+    const byProject = new Map<string, string>();
+    for (const row of scripts ?? []) if (!byProject.has(row.project_id)) byProject.set(row.project_id, row.script_text);
+    for (const project of projects) {
+      if (project.script) continue;
+      const saved = byProject.get(project.id) ?? "";
+      const lines = saved.split(/\. +/);
+      project.script = !saved.includes("\n") && project.affirmationCount > 1 && lines.length === project.affirmationCount
+        ? lines.join("\n") : saved;
+    }
+  }
+  const { data: history, error: historyError } = await admin.from("studio_project_history")
+    .select("user_id").eq("user_id", user.id).maybeSingle();
+  if (historyError) return NextResponse.json({ error: "Could not load creation history." }, { status: 500 });
+  return NextResponse.json({ projects, hasCreated: Boolean(history) });
+}
+
+export async function PUT(request: Request) {
+  const supabase = createRouteSupabase();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { fileName, projectId } = await request.json().catch(() => ({}));
+  if (typeof fileName !== "string" || !/\.(wav|webm|mp4)$/i.test(fileName)) {
+    return NextResponse.json({ error: "Unsupported export format." }, { status: 400 });
+  }
+  const admin = createAdminSupabase();
+  const hasPro = await hasProductAccess(admin, user);
+  if (projectId && !hasPro) {
+    return NextResponse.json({ error: "Editing requires Pro." }, { status: 403 });
+  }
+  if (!hasPro) {
+    const { data: history, error } = await admin.from("studio_project_history")
+      .select("user_id").eq("user_id", user.id).maybeSingle();
+    if (error) return NextResponse.json({ error: "Could not check your creation limit." }, { status: 500 });
+    if (history) return NextResponse.json({ error: "Lite includes one custom creation per account." }, { status: 403 });
+  }
+  const path = `${user.id}/exports/${crypto.randomUUID()}-${safeFileName(fileName)}`;
+  const { data, error } = await admin.storage.from("subliminal-imports").createSignedUploadUrl(path);
+  if (error) return NextResponse.json({ error: "Could not prepare audio upload." }, { status: 500 });
+  return NextResponse.json({ path, token: data.token });
 }
 
 export async function POST(request: Request) {
@@ -125,43 +180,22 @@ export async function POST(request: Request) {
 
   const admin = createAdminSupabase();
   const hasPro = await hasProductAccess(admin, { id: user.id, email: user.email }, "subliminal_maker");
-
-  if (!hasPro) {
-    const { count } = await admin
-      .from("subliminal_projects")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id);
-
-    if ((count ?? 0) >= 1) {
-      return NextResponse.json({ error: "Lite includes 1 active custom subliminal in your library. Upgrade to Pro for more." }, { status: 403 });
-    }
+  const payload = await request.json().catch(() => null);
+  if (!payload) return NextResponse.json({ error: "Invalid project data." }, { status: 400 });
+  const projectId = typeof payload.projectId === "string" ? payload.projectId : "";
+  if (!hasPro && (projectId || payload.style === "layered" || payload.musicFileName)) {
+    return NextResponse.json({ error: "Editing, layered audio and custom music require Pro." }, { status: 403 });
   }
-
-  const contentType = request.headers.get("content-type") ?? "";
-  const form = contentType.includes("multipart/form-data") ? await request.formData() : null;
-  const payload = form ? null : await request.json();
-  const audio = form?.get("audio");
-  let storagePath: string | undefined;
-  let fileName: string | undefined;
-  let fileSize: number | undefined;
-  let mimeType: string | undefined;
-
-  if (audio instanceof File) {
-    fileName = audio.name || "sublimify.wav";
-    fileSize = audio.size;
-    mimeType = audio.type || "audio/wav";
-    storagePath = `${user.id}/exports/${Date.now()}-${safeFileName(fileName)}`;
-    const upload = await admin.storage.from("subliminal-imports").upload(storagePath, await audio.arrayBuffer(), {
-      contentType: mimeType,
-      upsert: false
-    });
-
-    if (upload.error) {
-      return NextResponse.json({ error: upload.error.message }, { status: 500 });
-    }
+  const storagePath = typeof payload.storagePath === "string" ? payload.storagePath : "";
+  const prefix = `${user.id}/exports/`;
+  if (!storagePath.startsWith(prefix) || !/^[a-f0-9-]{36}-[a-zA-Z0-9._-]+\.(wav|webm|mp4)$/i.test(storagePath.slice(prefix.length))) {
+    return NextResponse.json({ error: "Missing export audio." }, { status: 400 });
   }
-
-  const readValue = (key: string) => (form ? form.get(key) : payload?.[key]);
+  const bucket = admin.storage.from("subliminal-imports");
+  const { data: info, error: audioError } = await bucket.info(storagePath);
+  if (audioError || !info) return NextResponse.json({ error: "Export audio was not uploaded." }, { status: 400 });
+  const fileName = storagePath.slice(prefix.length + 37);
+  const readValue = (key: string) => payload[key];
   const readString = (key: string) => {
     const value = readValue(key);
     return typeof value === "string" ? value : "";
@@ -176,11 +210,13 @@ export async function POST(request: Request) {
   const intention = readString("intention").trim();
   const script = readString("script").trim();
   const metadata: SubliminalProjectMetadata = {
+    script,
     style: readString("style") || "normal",
     duration: readNumber("duration", 180),
-    affirmationCount: readNumber("affirmationCount", 0),
+    affirmationCount: script.split(/\r?\n/).filter((line) => line.trim()).length,
     ambience: readString("ambience") || "none",
     binaural: readValue("binaural") === true || readString("binaural") === "true",
+    binauralRange: readString("binauralRange") || "theta",
     musicFileName: readString("musicFileName") || null,
     voiceSource: readString("voiceSource") || "unknown",
     voiceVolume: readNumber("voiceVolume", 0.15),
@@ -190,42 +226,21 @@ export async function POST(request: Request) {
     layerSpread: readNumber("layerSpread", 0.75),
     soundVolume: readNumber("soundVolume", 0.5),
     beatVolume: readNumber("beatVolume", 0.25),
-    importSource: storagePath ? "generated" : undefined,
+    importSource: "generated",
     storagePath,
     fileName,
-    fileSize,
-    mimeType
+    fileSize: info.size,
+    mimeType: info.contentType
   };
 
-  const { data: project, error: projectError } = await supabase
-    .from("subliminal_projects")
-    .insert({
-      user_id: user.id,
-      title,
-      intention: intention || null,
-      status: "ready",
-      metadata,
-      updated_at: new Date().toISOString()
-    })
-    .select("id,title,intention,created_at,metadata")
-    .single();
-
-  if (projectError) {
-    return NextResponse.json({ error: projectError.message }, { status: 500 });
+  const { data: saved, error: projectError } = await admin.rpc("save_studio_project", {
+    p_user_id: user.id, p_has_pro: hasPro, p_project_id: projectId || null,
+    p_title: title, p_intention: intention || null, p_metadata: metadata
+  });
+  if (projectError || !saved?.project) {
+    const limited = projectError?.message === "studio_creation_limit";
+    return NextResponse.json({ error: limited ? "Lite includes one custom creation per account. Upgrade to create another." :
+      "Could not save this export. Reopen the project and try again." }, { status: limited ? 403 : 500 });
   }
-
-  if (script) {
-    const { error: scriptError } = await supabase.from("subliminal_scripts").insert({
-      project_id: project.id,
-      user_id: user.id,
-      script_text: script,
-      voice_style: metadata.voiceSource
-    });
-
-    if (scriptError) {
-      return NextResponse.json({ error: scriptError.message }, { status: 500 });
-    }
-  }
-
-  return NextResponse.json({ project: await toClientProject(project, admin) });
+  return NextResponse.json({ project: await toClientProject(saved.project, admin) });
 }

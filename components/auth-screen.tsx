@@ -5,16 +5,17 @@ import { Eye, EyeOff, Loader2, Mail } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import BrandLogo from "@/components/brand-logo";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
-import { SKOOL_COMMUNITY_URL } from "@/lib/links";
+import { SUPPORT_URL } from "@/lib/links";
+import Link from "next/link";
+import { safeAuthPath } from "@/lib/auth-redirect";
 
 export default function AuthScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedNext = searchParams.get("next");
-  const nextPath = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/";
+  const nextPath = safeAuthPath(requestedNext);
   const initialMode = searchParams.get("authMode") === "signup" ? "signup" : "signin";
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
-  const [skoolUsername, setSkoolUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -45,18 +46,11 @@ export default function AuthScreen() {
         return;
       }
 
-      const normalizedSkoolUsername = skoolUsername.trim().replace(/^@+/, "").replace(/\s+/g, "").toLowerCase();
-      if (!normalizedSkoolUsername) {
-        setError("Enter your Skool username to create an account.");
-        return;
-      }
-
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-          data: { skool_username: normalizedSkoolUsername }
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`
         }
       });
 
@@ -83,8 +77,7 @@ export default function AuthScreen() {
     <main className="auth-page">
       <section className="auth-panel">
         <div className="auth-card-top">
-          <div className="auth-card-brand"><BrandLogo /><strong>Subliminal Academy</strong></div>
-          <span>Member access</span>
+          <Link className="auth-card-brand" href="/"><BrandLogo /><strong>Subliminal Academy</strong></Link>
         </div>
         <h1>{mode === "signin" ? "Welcome back." : "Start creating."}</h1>
         <p>{mode === "signin" ? "Log in to start creating subliminals." : "Create your account and start building your first subliminal."}</p>
@@ -97,24 +90,11 @@ export default function AuthScreen() {
           </button>
         </div>
         <form onSubmit={submit} className="auth-form">
-          {mode === "signup" && (
-            <>
-              <label htmlFor="skool-username">Skool username</label>
-              <input
-                id="skool-username"
-                type="text"
-                value={skoolUsername}
-                onChange={(event) => setSkoolUsername(event.target.value)}
-                placeholder="your-skool-username"
-                autoComplete="username"
-                required
-              />
-            </>
-          )}
           <label htmlFor="email">Email</label>
           <input
             id="email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(event) => setEmail(event.target.value.trim())}
             placeholder="you@example.com"
@@ -129,6 +109,7 @@ export default function AuthScreen() {
               onChange={(event) => setPassword(event.target.value)}
               placeholder={mode === "signin" ? "Your password" : "Create a strong password"}
               minLength={6}
+              autoComplete={mode === "signin" ? "current-password" : "new-password"}
               required
             />
             <button type="button" onClick={() => setShowPassword((current) => !current)} title="Toggle password visibility" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>
@@ -142,7 +123,7 @@ export default function AuthScreen() {
         </form>
         {notice && <p className="notice" role="status" aria-live="polite">{notice}</p>}
         {error && <p className="error" role="alert">{error}</p>}
-        <a className="auth-contact" href={SKOOL_COMMUNITY_URL} target="_blank" rel="noreferrer">
+        <a className="auth-contact" href={SUPPORT_URL}>
           <Mail size={15} />
           Contact support
         </a>

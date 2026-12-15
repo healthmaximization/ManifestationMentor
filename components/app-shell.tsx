@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Home, LogOut, MessageCircle, Settings2 } from "lucide-react";
+import { Home, LogOut, Mail, MessageCircle, Settings2 } from "lucide-react";
+import { SUPPORT_URL } from "@/lib/links";
 import BrandLogo from "@/components/brand-logo";
 import ChatPanel from "@/components/chat-panel";
 import TrainingPanel from "@/components/training-panel";
@@ -82,6 +83,7 @@ export default function AppShell({
         <form action="/api/auth/signout" method="post" className="account-row">
           <span className="avatar">{initials}</span>
           <span className="account-email">{userEmail}</span>
+          <a className="icon-button" href={SUPPORT_URL} aria-label="Contact support" title="Contact support"><Mail size={17} /></a>
           <button title="Sign out">
             <LogOut size={17} />
           </button>

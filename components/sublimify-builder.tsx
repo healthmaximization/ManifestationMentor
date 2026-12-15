@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import {
@@ -19,8 +20,10 @@ import {
   Loader2,
   Lock,
   LogOut,
+  Mail,
   Mic,
   Music2,
+  Pencil,
   Pause,
   Play,
   Plus,
@@ -34,12 +37,11 @@ import {
   Volume2,
   VolumeX,
   Wand2,
-  X,
-  XCircle
+  X
 } from "lucide-react";
 import BrandLogo from "@/components/brand-logo";
 import { DEFAULT_SUBLIMINAL_IDEA_PROMPT, DEFAULT_SUBLIMINAL_PROMPT } from "@/lib/config";
-import { SKOOL_COMMUNITY_URL, SKOOL_UPGRADE_URL } from "@/lib/links";
+import { SUPPORT_URL } from "@/lib/links";
 
 type Mode = "record" | "paste" | "generate";
 type VoiceChoice = "record" | "tts";
@@ -51,6 +53,12 @@ type Step = "intention" | "source" | "paste" | "generate" | "voice" | "style" | 
 type SubliminalProject = {
   id: string;
   title: string;
+  intention?: string | null;
+  script?: string;
+  mix?: {
+    voiceSource?: string; voiceVolume?: number; voiceSpeed?: number; layerCount?: number; layerOffset?: number;
+    layerSpread?: number; soundVolume?: number; beatVolume?: number; binauralRange?: BinauralRange; musicFileName?: string | null;
+  };
   style: Style;
   createdAt: string;
   duration: number;
@@ -412,7 +420,12 @@ function LibraryAudioPlayer({ src }: { src: string }) {
   );
 }
 
-export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPro }: { userEmail: string; accountLabel?: string; owner: boolean; hasPro: boolean }) {
+export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPro, hasBillingAccount, billing, showUpgrade }: {
+  userEmail: string; accountLabel?: string; owner: boolean; hasPro: boolean;
+  hasBillingAccount: boolean; billing?: "success" | "canceled";
+  showUpgrade?: boolean;
+}) {
+  const router = useRouter();
   const [screen, setScreen] = useState<"library" | "builder">("library");
   const [activeStep, setActiveStep] = useState<Step>("intention");
   const [mode, setMode] = useState<Mode>(hasPro ? "generate" : "paste");
@@ -448,12 +461,26 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
   const [beatSectionOpen, setBeatSectionOpen] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [projects, setProjects] = useState<SubliminalProject[]>([]);
+  const [hasCreated, setHasCreated] = useState(false);
+  const [editingProject, setEditingProject] = useState<SubliminalProject | null>(null);
   const [playlists, setPlaylists] = useState<SubliminalPlaylist[]>([]);
   const [selectedPlaylistId, setSelectedPlaylistId] = useState("");
   const [playlistPlayingId, setPlaylistPlayingId] = useState("");
   const [playlistTrackIndex, setPlaylistTrackIndex] = useState(0);
-  const [upgradePrompt, setUpgradePrompt] = useState("");
-  const [activationNoticeOpen, setActivationNoticeOpen] = useState(false);
+  const [upgradePrompt, setUpgradePrompt] = useState(showUpgrade ? "Choose your Studio Pro plan." : "");
+  const [billingAction, setBillingAction] = useState<"monthly" | "yearly" | "portal" | "">("");
+  const [billingError, setBillingError] = useState("");
+  const [billingNoticeDismissed, setBillingNoticeDismissed] = useState(false);
+
+  useEffect(() => {
+    if (billing !== "success" || hasPro || billingNoticeDismissed) return;
+    let remaining = 10;
+    const timer = window.setInterval(() => {
+      router.refresh();
+      if (--remaining === 0) window.clearInterval(timer);
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [billing, hasPro, billingNoticeDismissed, router]);
   const [accountPanelOpen, setAccountPanelOpen] = useState(false);
   const [streakCount, setStreakCount] = useState(1);
   const [streakCelebrationOpen, setStreakCelebrationOpen] = useState(false);
@@ -504,12 +531,14 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
   ].filter(Boolean).join(" + ") || "None";
   const hasSoundBed = ambience !== "none" || Boolean(musicFile);
   const currentSteps = useMemo<Step[]>(() => {
+    if (editingProject) return ["paste", ...FINISH_STEPS];
     const sourceStep: Step[] = mode === "record" ? [] : mode === "paste" ? ["paste"] : ["generate"];
     return [...BASE_STEPS, ...sourceStep, ...FINISH_STEPS];
-  }, [mode]);
+  }, [editingProject, mode]);
   const activeStepIndex = Math.max(0, currentSteps.indexOf(activeStep));
   const isFree = !hasPro;
-  const libraryLimitReached = isFree && projects.length >= 1;
+  const libraryLimitReached = isFree && hasCreated;
+  const importLimitReached = isFree && projects.length >= 1;
 
   useEffect(() => {
     const today = dateKey();
@@ -553,6 +582,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
       if (!response.ok) return;
       const data = await response.json();
       setProjects((data.projects ?? []) as SubliminalProject[]);
+      setHasCreated(Boolean(data.hasCreated));
     }
     loadProjects();
   }, []);
@@ -632,6 +662,13 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
     setActiveStep(currentSteps[Math.max(0, activeStepIndex - 1)]);
   }
 
+  function updateScript(value: string) {
+    setAffirmations(value);
+    setRecordedBlob(null);
+    setTtsBlob(null);
+    setVoiceChoice(null);
+  }
+
   function updateVoiceVolume(nextVolume: number) {
     setVoiceVolume(nextVolume);
     const preview = previewRef.current;
@@ -663,20 +700,37 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
 
   function openUpgradePrompt(message: string) {
     setStatus("");
+    setBillingError("");
     setAccountPanelOpen(false);
     setUpgradePrompt(message);
   }
 
-  function openSkoolUpgrade(event: React.MouseEvent<HTMLAnchorElement>) {
-    event.preventDefault();
-    window.open(SKOOL_UPGRADE_URL, "_blank", "noopener,noreferrer");
+  function closeUpgradePrompt() {
     setUpgradePrompt("");
-    setAccountPanelOpen(false);
-    setActivationNoticeOpen(true);
+    if (showUpgrade) router.replace("/studio", { scroll: false });
+  }
+
+  async function openBilling(action: "monthly" | "yearly" | "portal") {
+    setBillingAction(action);
+    setBillingError("");
+    try {
+      const response = await fetch("/api/billing/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.url) throw new Error(result.error || "Could not open Stripe.");
+      window.location.assign(result.url);
+    } catch (error) {
+      setBillingError(error instanceof Error ? error.message : "Could not open Stripe.");
+      setBillingAction("");
+    }
   }
 
   function openBuilderWithTopic(initialTopic = "") {
     stopPreview();
+    setEditingProject(null);
     setTopic(initialTopic);
     setGenerationNotes("");
     setAffirmations("");
@@ -706,7 +760,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
 
   function startNewProject() {
     if (libraryLimitReached) {
-      openUpgradePrompt("Lite keeps 1 subliminal in your library at a time. Delete your current subliminal to create another, or upgrade to Pro for an unlimited library.");
+      openUpgradePrompt("You have used your Lite creation. Upgrade to Pro to create more subliminals.");
       return;
     }
     openBuilderWithTopic("");
@@ -714,6 +768,29 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
 
   function selectIdea(idea: string) {
     openBuilderWithTopic(idea);
+  }
+
+  function editProject(project: SubliminalProject) {
+    if (!hasPro) {
+      openUpgradePrompt("Edit affirmations and export a new version with Pro.");
+      return;
+    }
+    openBuilderWithTopic(project.intention || project.title);
+    setEditingProject(project);
+    setMode("paste");
+    setAffirmations(project.script ?? "");
+    setStyle(project.style);
+    setAmbience(project.ambience ?? "none");
+    setBinaural(Boolean(project.binaural));
+    setBinauralRange(project.mix?.binauralRange ?? "theta");
+    setVoiceVolume(project.mix?.voiceVolume ?? 0.15);
+    setVoiceSpeed(project.mix?.voiceSpeed ?? 1);
+    setLayerCount(project.mix?.layerCount ?? 4);
+    setLayerOffset(project.mix?.layerOffset ?? 0.45);
+    setLayerSpread(project.mix?.layerSpread ?? 0.75);
+    setSoundVolume(project.mix?.soundVolume ?? 0.5);
+    setBeatVolume(project.mix?.beatVolume ?? 0.25);
+    setActiveStep("paste");
   }
 
   async function generateIdeas() {
@@ -734,69 +811,37 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
     setIdeas(data.ideas ?? []);
   }
 
-  async function saveProjectSnapshot(audioBlob?: Blob, renderedDuration = duration) {
-    let response: Response;
-
-    if (audioBlob) {
-      const form = new FormData();
-      const extension = audioBlob.type.includes("webm") ? "webm" : "wav";
-      form.set("audio", audioBlob, `sublimify-${style}.${extension}`);
-      form.set("title", topic || "Untitled subliminal");
-      form.set("intention", topic);
-      form.set("style", style);
-      form.set("duration", String(renderedDuration));
-      form.set("affirmationCount", String(affirmationCount));
-      form.set("script", script);
-      form.set("ambience", ambience);
-      form.set("binaural", String(binaural));
-      form.set("musicFileName", musicFile?.name ?? "");
-      form.set("voiceSource", recordedBlob ? "recorded" : ttsBlob ? "text_to_speech" : "none");
-      form.set("voiceVolume", String(voiceVolume));
-      form.set("voiceSpeed", String(voiceSpeed));
-      form.set("layerCount", String(layerCount));
-      form.set("layerOffset", String(layerOffset));
-      form.set("layerSpread", String(layerSpread));
-      form.set("soundVolume", String(soundVolume));
-      form.set("beatVolume", String(beatVolume));
-      response = await fetch("/api/sublimify/projects", {
-        method: "POST",
-        body: form
-      });
-    } else {
-      response = await fetch("/api/sublimify/projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: topic || "Untitled subliminal",
-          intention: topic,
-          style,
-          duration: renderedDuration,
-          affirmationCount,
-          script,
-          ambience,
-          binaural,
-          musicFileName: musicFile?.name ?? null,
-          voiceSource: recordedBlob ? "recorded" : ttsBlob ? "text_to_speech" : "none",
-          voiceVolume,
-          voiceSpeed,
-          layerCount,
-          layerOffset,
-          layerSpread,
-          soundVolume,
-          beatVolume
-        })
-      });
-    }
-
+  async function saveProjectSnapshot(audioBlob: Blob, renderedDuration: number) {
+    const extension = audioBlob.type.includes("webm") ? "webm" : audioBlob.type.includes("mp4") ? "mp4" : "wav";
+    const projectId = editingProject?.id;
+    const headers = { "Content-Type": "application/json" };
+    const prepare = await fetch("/api/sublimify/projects", {
+      method: "PUT", headers, body: JSON.stringify({ fileName: `sublimify-${style}.${extension}`, projectId })
+    });
+    const upload = await readJsonResponse(prepare, "Could not prepare audio upload.");
+    if (!prepare.ok) throw new Error(upload.error);
+    const { error } = await createBrowserSupabase().storage.from("subliminal-imports")
+      .uploadToSignedUrl(upload.path, upload.token, audioBlob, { contentType: audioBlob.type });
+    if (error) throw new Error(error.message);
+    const response = await fetch("/api/sublimify/projects", {
+      method: "POST", headers,
+      body: JSON.stringify({
+        projectId, storagePath: upload.path, title: editingProject?.title || topic || "Untitled subliminal",
+        intention: topic, style, duration: renderedDuration, script: affirmations.trim(), ambience, binaural, binauralRange,
+        musicFileName: musicFile?.name ?? null, voiceSource: recordedBlob ? "recorded" : "text_to_speech",
+        voiceVolume, voiceSpeed, layerCount, layerOffset, layerSpread, soundVolume, beatVolume
+      })
+    });
     const data = await readJsonResponse(response, "Could not save subliminal.");
     if (!response.ok) throw new Error(data.error ?? "Could not save subliminal.");
-    setProjects((current) => [data.project as SubliminalProject, ...current].slice(0, 50));
+    setProjects((current) => [data.project as SubliminalProject, ...current.filter((project) => project.id !== projectId)].slice(0, 50));
+    setHasCreated(true);
   }
 
   async function importSubliminal(file: File | null) {
     if (!file) return;
-    if (libraryLimitReached) {
-      openUpgradePrompt("Lite keeps 1 subliminal in your library at a time. Delete your current subliminal to import another, or upgrade to Pro for an unlimited library.");
+    if (importLimitReached) {
+      openUpgradePrompt("Lite includes one import slot. Upgrade to Pro for an unlimited library.");
       return;
     }
 
@@ -1057,7 +1102,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
       setStatus(data.error ?? "Could not generate affirmations.");
       return;
     }
-    setAffirmations(data.affirmations.join("\n"));
+    updateScript(data.affirmations.join("\n"));
     setStatus("Affirmations generated. Edit anything that does not feel true yet.");
   }
 
@@ -1107,7 +1152,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
     if (activeStep === "intention") return Boolean(topic.trim());
     if (activeStep === "paste") return affirmationCount > 0;
     if (activeStep === "generate") return affirmationCount > 0;
-    if (activeStep === "voice") return Boolean(activeVoiceBlob);
+    if (activeStep === "voice") return Boolean(activeVoiceBlob) && !recording && loading !== "tts";
     return true;
   }
 
@@ -1400,7 +1445,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
       const rendered = await renderSubliminalWav();
 
       await saveProjectSnapshot(rendered.blob, rendered.duration);
-      setStatus(hasPro ? "Subliminal saved to your studio." : "Subliminal saved to your studio. Upgrade to Pro to download.");
+      setStatus(editingProject ? "Updated audio saved. Download the new version from your library." : "Subliminal saved to your studio.");
       setScreen("library");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not save to your studio.");
@@ -1479,14 +1524,15 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
             {!hasPro && (
               <button
                 type="button"
-                className="account-upgrade-button"
+                className="primary-button account-upgrade-button"
+                aria-label="Upgrade to Pro"
                 onClick={() => openUpgradePrompt("Upgrade to Pro to unlock AI affirmations, downloads, playlists, and unlimited saved subliminals.")}
               >
                 <Crown size={14} /> Upgrade
               </button>
             )}
-            <a className="account-support-button" href={SKOOL_COMMUNITY_URL} title="Contact support" target="_blank" rel="noreferrer">
-              Support
+            <a className="account-support-button" href={SUPPORT_URL} title="Contact support" aria-label="Contact support">
+              <Mail size={16} />
             </a>
             <button type="submit" title="Sign out">
               <LogOut size={17} />
@@ -1500,20 +1546,17 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
                 <p>
                   {hasPro
                     ? "Your account can use AI affirmations, downloads, playlists, layered subliminals, and unlimited saved creations."
-                    : "You can create and listen to 1 active subliminal. Delete it anytime to make a new Lite creation."}
+                    : hasCreated ? "You've used your one Lite creation." : "Your Lite account includes one custom creation."}
                 </p>
               </div>
-              {!hasPro && (
-                <div className="account-status-actions">
-                  <a className="primary-button" href={SKOOL_UPGRADE_URL} target="_blank" rel="noreferrer" onClick={openSkoolUpgrade}>
-                    <Crown size={16} /> Upgrade
-                  </a>
-                  <a className="secondary-button" href={SKOOL_COMMUNITY_URL} target="_blank" rel="noreferrer">
-                    <HelpCircle size={16} /> Support
-                  </a>
-                </div>
-              )}
-              <small>{hasPro ? "Need help with your account? Contact support." : "Need help with your account or upgrade? Contact support."}</small>
+              <div className="account-status-actions">
+                {!hasPro && <button className="primary-button" onClick={() => openUpgradePrompt("Choose your Studio Pro plan.")}><Crown size={16} /> Upgrade</button>}
+                {hasBillingAccount && <button className="secondary-button" onClick={() => void openBilling("portal")} disabled={Boolean(billingAction)}>
+                  {billingAction === "portal" ? <Loader2 className="spin" size={16} /> : <Settings2 size={16} />} Manage billing
+                </button>}
+                <a className="secondary-button" href={SUPPORT_URL}><HelpCircle size={16} /> Support</a>
+              </div>
+              {billingError && <p className="billing-error" role="alert">{billingError}</p>}
             </div>
           )}
         </div>
@@ -1521,9 +1564,16 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
 
       {screen === "library" && (
         <section className="subliminal-library">
+          {billing && !billingNoticeDismissed && <div className="billing-notice" role="status">
+            <span>{billing === "canceled" ? "Checkout was closed." : hasPro ? "Your Studio Pro access is active." : "Waiting for Stripe to confirm your subscription."}</span>
+            <button type="button" className="icon-button" aria-label="Dismiss billing notice" onClick={() => {
+              setBillingNoticeDismissed(true);
+              router.replace("/studio", { scroll: false });
+            }}><X size={16} /></button>
+          </div>}
           <div className="library-hero">
-            <p className="eyebrow">My Subliminals</p>
-            <h1>Your private subliminal studio.</h1>
+            <p className="eyebrow"><Music2 size={15} /> Subliminal Studio</p>
+            <h1>My Subliminals</h1>
             <div className="library-meta-strip" aria-label="Studio status">
               <span>{hasPro ? <Crown size={15} /> : <Sparkles size={15} />} {hasPro ? "Pro access" : "Lite access"}</span>
               <span><Library size={15} /> {projects.length} saved</span>
@@ -1562,9 +1612,9 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
                 <Plus size={18} /> Create subliminal
               </button>
               <label
-                className={libraryLimitReached ? "secondary-button library-import limited" : "secondary-button library-import"}
+                className={importLimitReached ? "secondary-button library-import limited" : "secondary-button library-import"}
                 onClick={(event) => {
-                  if (libraryLimitReached) {
+                  if (importLimitReached) {
                     event.preventDefault();
                     openUpgradePrompt("Lite includes 1 custom subliminal in your library. Upgrade to Pro to import and save more subliminals.");
                   }
@@ -1572,7 +1622,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
               >
                 {loading === "import" ? <Loader2 className="spin" size={18} /> : <Upload size={18} />}
                 Import subliminal
-                <input type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" disabled={libraryLimitReached} onChange={(event) => importSubliminal(event.target.files?.[0] ?? null)} />
+                <input type="file" accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav" disabled={importLimitReached} onChange={(event) => importSubliminal(event.target.files?.[0] ?? null)} />
               </label>
               <button className="secondary-button library-playlist" onClick={createPlaylist} disabled={loading === "playlist"}>
                 {loading === "playlist" ? <Loader2 className="spin" size={18} /> : hasPro ? <Plus size={18} /> : <Lock size={18} />} Create new playlist
@@ -1654,9 +1704,9 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
               <div className="empty-library">
                 <Music2 size={26} />
                 <strong>No subliminals yet</strong>
-                <span>Your exported creations will be saved privately to your account.</span>
+                <span>{libraryLimitReached ? "Your one Lite creation has been used." : "Your saved audio and affirmations will appear here."}</span>
                 <button className="primary-button" onClick={startNewProject}>
-                  <Plus size={17} /> Create your first subliminal
+                  {libraryLimitReached ? <><Crown size={17} /> Upgrade to Pro</> : <><Plus size={17} /> Create your first subliminal</>}
                 </button>
               </div>
             ) : (
@@ -1672,9 +1722,18 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
                     ) : (
                       <span>{project.imported ? "Audio is processing." : "Audio will appear here after saving/exporting."}</span>
                     )}
+                    <details className="library-script">
+                      <summary><ChevronDown size={16} /> Affirmations</summary>
+                      {project.script?.trim() ? <ol>{project.script.split(/\r?\n/).filter((line) => line.trim()).map((line, index) => (
+                        <li key={index}>{line}</li>
+                      ))}</ol> : <p>{project.imported ? "Imported audio has no saved script." : "No written affirmations were saved for this audio."}</p>}
+                    </details>
                   </div>
                   <div className="subliminal-row-actions">
                     <div className="row-action-buttons">
+                      {!project.imported && <button className="secondary-button" onClick={() => editProject(project)}>
+                        {hasPro ? <Pencil size={16} /> : <Lock size={16} />} Edit affirmations
+                      </button>}
                       <button className="secondary-button" onClick={() => downloadProject(project)} disabled={loading === `download-${project.id}` || loading === `delete-${project.id}`}>
                         {loading === `download-${project.id}` ? <Loader2 className="spin" size={16} /> : hasPro ? <Download size={16} /> : <Lock size={16} />}
                         Download
@@ -1701,12 +1760,12 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
           </div>
           <div className="quiet-progress-bar"><span style={{ width: `${((activeStepIndex + 1) / currentSteps.length) * 100}%` }} /></div>
 
-          <div className="single-step-card" onKeyDown={handleWizardKeyDown}>
+          <div className={activeStep === "intention" ? "single-step-card topic-step" : "single-step-card"} onKeyDown={handleWizardKeyDown}>
             {activeStep === "intention" && (
               <>
                 <p className="eyebrow">Create Subliminal</p>
-                <h1>What is this subliminal for?</h1>
-                <p>Choose one clear outcome. This becomes the center of the affirmations, voice layer, and audio style.</p>
+                <h1>Choose a topic</h1>
+                <p>What would you like your affirmations to focus on?</p>
                 <input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="Example: feel calm, confident, and magnetic on sales calls" autoFocus />
               </>
             )}
@@ -1727,9 +1786,9 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
             {activeStep === "paste" && (
               <>
                 <p className="eyebrow">Your Affirmations</p>
-                <h1>Paste the exact lines you want in the subliminal.</h1>
-                <p>Use one affirmation per line. Short, present-tense statements usually layer best in the final audio.</p>
-                <textarea value={affirmations} onChange={(event) => setAffirmations(event.target.value)} rows={10} placeholder={"I feel calm and powerful.\nI trust my timing.\nI naturally take aligned action."} autoFocus />
+                <h1>{editingProject ? "Edit affirmations" : "Write your affirmations"}</h1>
+                <p>{editingProject ? "Update your lines, then create a new voice track and save the updated audio." : "Enter one affirmation per line."}</p>
+                <textarea aria-label="Affirmations" value={affirmations} onChange={(event) => updateScript(event.target.value)} rows={10} placeholder={"I feel calm and powerful.\nI trust my timing.\nI naturally take aligned action."} autoFocus />
               </>
             )}
 
@@ -1740,7 +1799,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
                 <p>Add examples, preferred wording, topics to include, or any requirements you have for the affirmations. Then generate and edit the script before creating the voice layer.</p>
                 <textarea value={generationNotes} onChange={(event) => setGenerationNotes(event.target.value)} rows={5} placeholder="Example: include short present-tense lines, avoid complicated words, make it calm and confident, and focus on clear skin and daily self-care." autoFocus />
                 <button className="primary-button" onClick={generateAffirmations} disabled={!topic.trim() || loading === "generate"}>{loading === "generate" ? <Loader2 className="spin" size={17} /> : isFree ? <Lock size={17} /> : <Wand2 size={17} />} {isFree ? "Upgrade for AI affirmations" : "Generate script"}</button>
-                <textarea value={affirmations} onChange={(event) => setAffirmations(event.target.value)} rows={9} placeholder="Your generated affirmations will appear here..." />
+                <textarea aria-label="Generated affirmations" value={affirmations} onChange={(event) => updateScript(event.target.value)} rows={9} placeholder="Your generated affirmations will appear here..." />
               </>
             )}
 
@@ -1749,6 +1808,9 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
                 <p className="eyebrow">Voice Layer</p>
                 <h1>How should the affirmations become audio?</h1>
                 <p>{mode === "record" ? "Record your own voice. The final audio will match the length of your recording." : "Record your own voice or create a simple text-to-speech voice from the affirmations."}</p>
+                {mode === "record" && <label className="recording-notes">Affirmations to save with this recording (optional)
+                  <textarea rows={4} value={affirmations} onChange={(event) => setAffirmations(event.target.value)} />
+                </label>}
                 {voiceChoice === "record" && showRecordingScript && affirmationCount > 0 && (
                   <div className="recording-script">
                     <div>
@@ -1825,6 +1887,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
               <>
                 <p className="eyebrow">Sound Bed</p>
                 <h1>What should play above the affirmations?</h1>
+                {editingProject?.mix?.musicFileName && !musicFile && <p>To keep your original custom sound, upload {editingProject.mix.musicFileName} again.</p>}
                 <p>Choose the background sound, beat range, and mix levels while previewing the result.</p>
                 <div className="preview-panel">
                   <div>
@@ -1979,7 +2042,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
             )}
 
             <div className="wizard-nav">
-              <button className="secondary-button" onClick={goBack} disabled={activeStepIndex === 0}>Back</button>
+              {activeStepIndex > 0 && <button className="secondary-button" onClick={goBack}><ArrowLeft size={16} /> Back</button>}
               {activeStep !== "export" && <button className="primary-button" onClick={goNext} disabled={!canContinue()}>Continue <ChevronRight size={17} /></button>}
             </div>
           </div>
@@ -1998,71 +2061,55 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
       )}
 
       {upgradePrompt && (
-        <div className="upgrade-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="upgrade-title">
+        <div className="upgrade-modal-backdrop studio-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgrade-title"
+          onKeyDown={(event) => { if (event.key === "Escape") closeUpgradePrompt(); }}>
           <section className="upgrade-modal">
-            <button className="modal-close" onClick={() => setUpgradePrompt("")} aria-label="Close upgrade options">
+            <button className="modal-close" autoFocus onClick={closeUpgradePrompt} aria-label="Close upgrade options">
               <X size={18} />
             </button>
             <div className="upgrade-modal-copy">
-              <span className="price-badge">Unlock Pro</span>
-              <h2 id="upgrade-title">Unlock the full studio.</h2>
+              <span className="upgrade-emblem" aria-hidden="true"><Crown size={24} /></span>
+              <h2 id="upgrade-title">Make it yours with Studio Pro</h2>
               <p>{upgradePrompt}</p>
             </div>
             <div className="pricing-grid modal-pricing">
               <article className="price-card free">
                 <div className="plan-card-head">
                   <span>Lite</span>
-                  <strong>Current access</strong>
-                  <p>Create and listen with the basic studio limits.</p>
+                  <strong>Free</strong>
                 </div>
                 <ul className="plan-feature-list">
                   <li><CheckCircle2 size={16} /> Listen in your library</li>
                   <li><CheckCircle2 size={16} /> Paste or record your own affirmations</li>
-                  <li><CheckCircle2 size={16} /> 1 active custom subliminal</li>
-                  <li><XCircle size={16} /> No AI affirmations</li>
-                  <li><XCircle size={16} /> No audio downloads</li>
-                  <li><XCircle size={16} /> No playlists</li>
-                  <li><XCircle size={16} /> No layered subliminals</li>
+                    <li><CheckCircle2 size={16} /> One custom creation per account</li>
+                  <li><CheckCircle2 size={16} /> View saved affirmations</li>
                 </ul>
               </article>
               <article className="price-card recommended">
                 <div className="plan-card-head">
-                  <div className="price-badge">Recommended</div>
                   <span>Pro</span>
-                  <strong>Full creator access</strong>
-                  <p>Generate, layer, organize, and export without Lite limits.</p>
+                  <strong>Full studio access</strong>
                 </div>
                 <ul className="plan-feature-list">
                   <li><CheckCircle2 size={16} /> AI affirmation generation</li>
+                  <li><CheckCircle2 size={16} /> Edit affirmations and re-export</li>
                   <li><CheckCircle2 size={16} /> Unlimited saved subliminals</li>
                   <li><CheckCircle2 size={16} /> Download finished audio</li>
                   <li><CheckCircle2 size={16} /> Create playlists</li>
                   <li><CheckCircle2 size={16} /> Layered subliminals</li>
-                  <li><CheckCircle2 size={16} /> Import MP3/WAV audio</li>
+                  <li><CheckCircle2 size={16} /> Mix in your own music</li>
                 </ul>
-                <a className="primary-button" href={SKOOL_UPGRADE_URL} target="_blank" rel="noreferrer" onClick={openSkoolUpgrade}>
-                  <Crown size={17} /> Upgrade with Skool
-                </a>
+                <div className="billing-options">
+                  <button type="button" className="secondary-button" disabled={Boolean(billingAction)} onClick={() => void openBilling("monthly")}>
+                    {billingAction === "monthly" && <Loader2 className="spin" size={16} />} <span>Monthly</span><strong>$19 USD / month</strong>
+                  </button>
+                  <button type="button" className="primary-button" disabled={Boolean(billingAction)} onClick={() => void openBilling("yearly")}>
+                    {billingAction === "yearly" && <Loader2 className="spin" size={16} />} <span>Yearly · Save $129</span><strong>$99 USD / year</strong>
+                  </button>
+                </div>
+                {billingError && <p className="billing-error" role="alert">{billingError}</p>}
               </article>
             </div>
-          </section>
-        </div>
-      )}
-
-      {activationNoticeOpen && (
-        <div className="upgrade-modal-backdrop activation-notice-backdrop" role="dialog" aria-modal="true" aria-labelledby="activation-notice-title">
-          <section className="activation-notice-modal">
-            <button className="modal-close" onClick={() => setActivationNoticeOpen(false)} aria-label="Close activation notice">
-              <X size={18} />
-            </button>
-            <span className="price-badge">Pro activation</span>
-            <h2 id="activation-notice-title">Your Pro access may take up to 24 hours.</h2>
-            <p>
-              After joining Subliminal Academy Premium, your Studio account will be upgraded to Pro manually. You can keep using Lite while access is being activated.
-            </p>
-            <button className="primary-button" onClick={() => setActivationNoticeOpen(false)}>
-              Got it
-            </button>
           </section>
         </div>
       )}

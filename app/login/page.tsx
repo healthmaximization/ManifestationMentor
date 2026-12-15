@@ -2,10 +2,11 @@ import { redirect } from "next/navigation";
 import AuthScreen from "@/components/auth-screen";
 import SetupScreen from "@/components/setup-screen";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { safeAuthPath } from "@/lib/auth-redirect";
 
 function safeNextPath(value: string | string[] | undefined) {
   const next = Array.isArray(value) ? value[0] : value;
-  return next?.startsWith("/") && !next.startsWith("//") ? next : "/";
+  return safeAuthPath(next);
 }
 
 export default async function LoginPage({

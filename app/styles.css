@@ -6148,3 +6148,436 @@ select:hover {
     grid-column: 2;
   }
 }
+
+.auth-card-brand {
+  color: inherit;
+  text-decoration: none;
+}
+
+.auth-page .auth-panel {
+  max-height: none;
+  overflow: visible;
+  border-top: 2px solid #bc9cff;
+  box-shadow: 0 20px 60px #06060c80;
+}
+
+.auth-page .auth-tabs button,
+.app-shell .nav-tabs > *,
+.app-shell .conversation,
+.sublimify-minimal .quiz-option,
+.sublimify-minimal .subliminal-row {
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.auth-page .auth-tabs button:hover,
+.app-shell .nav-tabs > *:hover,
+.app-shell .conversation:hover,
+.sublimify-minimal .quiz-option:hover,
+.sublimify-minimal .subliminal-row:hover {
+  border-color: #b291f680;
+  background-color: #b291f614;
+}
+
+.app-shell .sidebar,
+.app-shell .panel-header,
+.sublimify-minimal .minimal-topbar {
+  border-top-color: #b291f652;
+}
+
+.app-shell .account-row .icon-button {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  color: var(--ink);
+}
+
+.sublimify-minimal .minimal-builder {
+  align-self: start;
+  align-content: start;
+  gap: 12px;
+  padding-top: 20px;
+  padding-bottom: 36px;
+}
+
+.sublimify-minimal .minimal-progress {
+  min-width: 0;
+  gap: 8px;
+}
+
+.sublimify-minimal .quiet-progress-bar {
+  margin: 0 0 6px;
+}
+
+.sublimify-minimal .single-step-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 14px;
+  padding: 28px 32px;
+  background: #171721;
+}
+
+.sublimify-minimal .single-step-card.topic-step {
+  min-height: 340px;
+}
+
+.sublimify-minimal .single-step-card.topic-step input {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 4px;
+}
+
+.sublimify-minimal .single-step-card > :is(.quiz-options, .simple-controls, .preview-panel, .voice-audio-preview, .clean-summary, .recording-script, .recording-notes, .minimal-actions, .wizard-nav) {
+  width: 100%;
+  min-width: 0;
+}
+
+.sublimify-minimal .single-step-card h1 {
+  font-size: 44px;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.sublimify-minimal .single-step-card .eyebrow {
+  min-height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #d7baff;
+}
+
+.sublimify-minimal .wizard-nav {
+  position: static;
+  margin: auto 0 0;
+  padding: 12px 0 0;
+  border: 0;
+  background: transparent;
+}
+
+.sublimify-minimal .wizard-nav .primary-button {
+  margin-left: auto;
+}
+
+.sublimify-minimal .minimal-account-row {
+  min-width: 0;
+  gap: 6px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sublimify-minimal .minimal-account-row .account-upgrade-button,
+.landing-account-actions .account-upgrade-button {
+  width: auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  gap: 7px;
+  background: linear-gradient(135deg, #9b5cff, #6d5dfc);
+  color: white;
+  box-shadow: 0 5px 16px #6d5dfc40;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 170ms ease, filter 170ms ease, box-shadow 170ms ease;
+}
+
+.sublimify-minimal .minimal-account-row .account-upgrade-button:hover,
+.landing-account-actions .account-upgrade-button:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 9px 22px #6d5dfc60;
+}
+
+.landing-account-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.landing-account-actions .landing-account-button {
+  min-width: 0;
+  width: auto;
+}
+
+.landing-account-actions .account-upgrade-button,
+.landing-account-actions .landing-account-button > :not(.account-email) {
+  flex-shrink: 0;
+}
+
+.sublimify-minimal .minimal-account-row .account-support-button {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+  font-size: inherit;
+}
+
+.sublimify-minimal .minimal-account-row .account-support-button::before {
+  content: none;
+}
+
+.sublimify-minimal .account-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.sublimify-minimal .account-status-actions > * {
+  flex: 1 1 auto;
+}
+
+.billing-notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid #b291f65c;
+  border-radius: 8px;
+  background: #211a33;
+}
+
+.billing-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sublimify-minimal .billing-options button {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  text-align: left;
+}
+
+.billing-options strong {
+  white-space: nowrap;
+}
+
+.billing-error {
+  color: #ffb7c8;
+  overflow-wrap: anywhere;
+}
+
+.sublimify-minimal .library-hero {
+  position: relative;
+  isolation: isolate;
+  background: #11121a;
+  border: 1px solid #ffffff1c;
+  border-top-color: #b291f68a;
+  border-radius: 8px;
+  box-shadow: 0 18px 56px #05060b66;
+}
+
+.sublimify-minimal .library-hero h1 {
+  font-size: 46px;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.sublimify-minimal .library-hero .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d7baff;
+}
+
+.sublimify-minimal .library-meta-strip {
+  gap: 8px 16px;
+}
+
+.sublimify-minimal .subliminal-row > div {
+  min-width: 0;
+}
+
+.sublimify-minimal .subliminal-row strong,
+.library-script li {
+  overflow-wrap: anywhere;
+}
+
+.library-script {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff16;
+}
+
+.library-script summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 6px 0;
+  color: #ddc8ff;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.library-script:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+
+.library-script ol {
+  margin: 8px 0;
+  padding-left: 26px;
+}
+
+.library-script li {
+  padding-block: 4px;
+  line-height: 1.5;
+}
+
+.library-script p,
+.recording-notes {
+  color: #b9b3c9;
+  font-size: 14px;
+}
+
+.recording-notes {
+  display: grid;
+  gap: 8px;
+}
+
+.sublimify-minimal .studio-upgrade .upgrade-modal {
+  width: min(840px, 100%);
+  border-top: 2px solid #bc9cff;
+  background: #101117;
+  box-shadow: 0 24px 80px #030306c9;
+}
+
+.studio-upgrade .upgrade-emblem {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #b291f65c;
+  border-radius: 8px;
+  background: #241a37;
+  color: #d9b8ff;
+}
+
+.sublimify-minimal .studio-upgrade .upgrade-modal-copy h2 {
+  font-size: 36px;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+.sublimify-minimal .studio-upgrade .price-card.recommended {
+  border-color: #a986da80;
+  background: #211a2d;
+}
+
+.studio-upgrade .plan-feature-list svg {
+  flex: 0 0 16px;
+  color: #c7b1ee;
+}
+
+.studio-upgrade .billing-options {
+  border-top: 1px solid #ffffff1a;
+  padding-top: 14px;
+}
+
+@media (max-width: 700px) {
+  .sublimify-minimal .minimal-builder {
+    padding-top: 14px;
+  }
+
+  .sublimify-minimal .single-step-card {
+    padding: 20px 16px;
+  }
+
+  .sublimify-minimal .single-step-card.topic-step {
+    min-height: 290px;
+  }
+
+  .sublimify-minimal .library-hero h1,
+  .sublimify-minimal .studio-upgrade .upgrade-modal-copy h2 {
+    font-size: 30px;
+  }
+
+  .sublimify-minimal .studio-upgrade .modal-pricing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-upgrade .price-card.recommended {
+    order: -1;
+  }
+
+  .sublimify-minimal .single-step-card h1 {
+    font-size: 32px;
+  }
+
+  .sublimify-minimal .wizard-nav .primary-button,
+  .sublimify-minimal .wizard-nav .secondary-button {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .landing-account-actions {
+    width: 100%;
+  }
+
+  .landing-account-actions .landing-account-button {
+    flex: 1 1 0;
+  }
+
+  .sublimify-minimal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sublimify-minimal .minimal-topbar {
+    min-width: 0;
+  }
+
+  .sublimify-minimal .minimal-top-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .sublimify-minimal .account-status-popover {
+    grid-column: 1 / -1;
+  }
+
+  .sublimify-minimal .minimal-account-row > :not(.account-email) {
+    flex-shrink: 0;
+  }
+
+  .sublimify-minimal .minimal-account-row .account-email {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .sublimify-minimal .minimal-account-row .account-upgrade-button {
+    width: 34px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .sublimify-minimal .minimal-account-row .account-upgrade-button svg {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page .auth-tabs button,
+  .app-shell .nav-tabs > *,
+  .app-shell .conversation,
+  .sublimify-minimal .quiz-option,
+  .sublimify-minimal .subliminal-row {
+    transition: none;
+  }
+}

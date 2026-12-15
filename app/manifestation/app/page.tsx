@@ -1,7 +1,7 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isOwner } from "@/lib/auth";
 import AppShell from "@/components/app-shell";
-import AuthScreen from "@/components/auth-screen";
+import { redirect } from "next/navigation";
 import SetupScreen from "@/components/setup-screen";
 
 export default async function ManifestationAppPage() {
@@ -15,7 +15,7 @@ export default async function ManifestationAppPage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return <AuthScreen />;
+    redirect("/login?next=%2Fmanifestation%2Fapp");
   }
 
   const { data: conversations } = await supabase

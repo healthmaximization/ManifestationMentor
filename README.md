@@ -38,40 +38,26 @@ OPENROUTER_IDEA_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
 OPENROUTER_AFFIRMATION_MODEL=google/gemma-4-31b-it:free
 ```
 
-## Membership
+## Stripe billing
 
-Subliminal Studio Pro access is controlled by `profiles.membership` in Supabase:
+1. Run `supabase/studio-stripe.sql` once in the existing Supabase SQL Editor. It creates private billing tables. For a fresh install, run it after `supabase/schema.sql`.
+2. In Stripe, check the two recurring USD prices against the IDs in `.env.example`. Studio Pro costs $19/month or $99/year. Activate [Customer portal](https://dashboard.stripe.com/settings/billing/portal) with payment method updates, invoice history and cancellation at period end. Configure these Studio prices if you enable plan switching.
+3. Create a [Stripe webhook destination](https://dashboard.stripe.com/webhooks) for events on **Your account**, with **Snapshot** payloads. Use `https://www.subliminal-academy.com/api/billing/webhook` and subscribe to:
 
-```text
-lite
-pro
-```
+   - `customer.subscription.created`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+   - `customer.subscription.paused`
+   - `customer.subscription.resumed`
 
-All users default to `lite`. Zapier can grant or remove Skool Premium access by updating the matching profile row:
+4. Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (the destination's signing secret), and `NEXT_PUBLIC_SITE_URL=https://www.subliminal-academy.com` in Vercel Production. Check that `SUPABASE_SERVICE_ROLE_KEY` is set. The price IDs have defaults and can be overridden with `STRIPE_PRICE_MONTHLY` and `STRIPE_PRICE_YEARLY`. Keep the Stripe key, webhook secret and prices in the same Stripe mode.
+5. Redeploy, then test on the configured domain with a regular Studio account. In an isolated test deployment, use test-mode credentials and two test prices with the same amounts, plus a separate test Supabase project. Verify that checkout grants Pro, Manage billing opens the portal, and ending the subscription revokes Pro.
 
-```text
-membership=pro
-membership=lite
-```
-
-For the first manual Skool Premium signups:
-
-1. Ask the member to create a Studio account and enter their Skool username during signup.
-2. Open Supabase Table Editor.
-3. Go to `profiles`.
-4. Find the row by `skool_username`.
-5. Change `membership` from `lite` to `pro`.
-6. If they cancel Skool Premium, change `membership` back to `lite`.
-
-Future Skool webhook automation should send `skool_username` or `username` in the payload. The webhook matches on Skool username first, with email only as a legacy fallback.
-
-The upgrade popup links to:
-
-```text
-https://www.skool.com/subliminal-academy-6300/plans?src=upgrade
-```
+The Stripe subscription is linked to the signed-in Supabase user ID. Active subscriptions unlock Pro after webhook processing. Cancellation at period end keeps Pro until the subscription ends. The studio ignores legacy Skool memberships. The owner retains access.
 
 ## Sublimify
+
+Run `supabase/studio-projects.sql` before deploying the Studio library update. It records existing custom creations for the Lite limit and installs the project save function. It leaves existing projects and scripts in place.
 
 Subliminal Studio lives at:
 
