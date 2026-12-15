@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, Crown, Headphones, Layers3, Mail, Sparkles, Wand2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, Crown, Headphones, Layers3, Sparkles, Wand2 } from "lucide-react";
 import BrandLogo from "@/components/brand-logo";
-import { SUPPORT_URL } from "@/lib/links";
+import { SUPPORT_EMAIL, SUPPORT_URL } from "@/lib/links";
 
 const steps = [
   { icon: Sparkles, title: "Choose the topic", text: "Start with the subject you want your subliminal to focus on." },
@@ -78,7 +78,7 @@ export default function SublimifyLanding({ userEmail = "", accountLabel = "", ha
               </span>
             </Link>
             {!hasPro && (
-              <Link className="primary-button account-upgrade-button" href="/studio?upgrade=1" onClick={() => setLeaving(true)} aria-label="Upgrade to Pro">
+              <Link className="primary-button account-upgrade-button" href="/pricing" onClick={() => setLeaving(true)} aria-label="Upgrade to Pro">
                 <Crown size={16} aria-hidden="true" /> Upgrade
               </Link>
             )}
@@ -145,11 +145,8 @@ export default function SublimifyLanding({ userEmail = "", accountLabel = "", ha
       </section>
 
       <footer className="landing-contact">
-        <span>Need help or have a question?</span>
-        <a href={SUPPORT_URL}>
-          <Mail size={16} />
-          Contact support
-        </a>
+        <span>Have questions or need help?</span>
+        <a href={SUPPORT_URL}>{SUPPORT_EMAIL}</a>
       </footer>
     </main>
   );

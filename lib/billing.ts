@@ -13,12 +13,14 @@ export function stripeClient() {
   return new Stripe(process.env.STRIPE_SECRET_KEY);
 }
 
-export function billingOrigin() {
-  const url = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "");
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "localhost")) {
-    throw new Error("Invalid billing site URL.");
-  }
-  return url.origin;
+export function billingOrigin(requestOrigin: string | null) {
+  const productionOrigin = "https://www.subliminal-academy.com";
+  if (requestOrigin === productionOrigin) return productionOrigin;
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!configured) return productionOrigin;
+  const url = new URL(configured.includes("://") ? configured : `https://${configured}`);
+  if (url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost")) return url.origin;
+  throw new Error("Invalid billing site URL.");
 }
 
 export async function syncStripeSubscription(subscription: Stripe.Subscription, eventTime: number) {

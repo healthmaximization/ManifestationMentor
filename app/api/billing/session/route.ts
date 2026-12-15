@@ -16,8 +16,9 @@ export async function POST(request: Request) {
 
   try {
     const stripe = stripeClient();
-    const origin = billingOrigin();
-    if (request.headers.get("origin") !== origin) {
+    const requestOrigin = request.headers.get("origin");
+    const origin = billingOrigin(requestOrigin);
+    if (requestOrigin !== origin) {
       return Response.json({ error: "Open the studio on its billing domain to continue." }, { status: 403 });
     }
     const admin = createAdminSupabase();

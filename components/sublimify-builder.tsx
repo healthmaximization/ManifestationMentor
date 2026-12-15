@@ -10,17 +10,14 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronRight,
-  CheckCircle2,
   Clock,
   Crown,
   Download,
   GripVertical,
-  HelpCircle,
   Library,
   Loader2,
   Lock,
   LogOut,
-  Mail,
   Mic,
   Music2,
   Pencil,
@@ -40,8 +37,9 @@ import {
   X
 } from "lucide-react";
 import BrandLogo from "@/components/brand-logo";
+import StudioPricing from "@/components/studio-pricing";
 import { DEFAULT_SUBLIMINAL_IDEA_PROMPT, DEFAULT_SUBLIMINAL_PROMPT } from "@/lib/config";
-import { SUPPORT_URL } from "@/lib/links";
+import { SUPPORT_EMAIL, SUPPORT_URL } from "@/lib/links";
 
 type Mode = "record" | "paste" | "generate";
 type VoiceChoice = "record" | "tts";
@@ -468,7 +466,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
   const [playlistPlayingId, setPlaylistPlayingId] = useState("");
   const [playlistTrackIndex, setPlaylistTrackIndex] = useState(0);
   const [upgradePrompt, setUpgradePrompt] = useState(showUpgrade ? "Choose your Studio Pro plan." : "");
-  const [billingAction, setBillingAction] = useState<"monthly" | "yearly" | "portal" | "">("");
+  const [billingAction, setBillingAction] = useState<"portal" | "">("");
   const [billingError, setBillingError] = useState("");
   const [billingNoticeDismissed, setBillingNoticeDismissed] = useState(false);
 
@@ -699,6 +697,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
   }
 
   function openUpgradePrompt(message: string) {
+    stopPreview();
     setStatus("");
     setBillingError("");
     setAccountPanelOpen(false);
@@ -710,7 +709,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
     if (showUpgrade) router.replace("/studio", { scroll: false });
   }
 
-  async function openBilling(action: "monthly" | "yearly" | "portal") {
+  async function openBilling(action: "portal") {
     setBillingAction(action);
     setBillingError("");
     try {
@@ -1531,9 +1530,6 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
                 <Crown size={14} /> Upgrade
               </button>
             )}
-            <a className="account-support-button" href={SUPPORT_URL} title="Contact support" aria-label="Contact support">
-              <Mail size={16} />
-            </a>
             <button type="submit" title="Sign out">
               <LogOut size={17} />
             </button>
@@ -1554,7 +1550,6 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
                 {hasBillingAccount && <button className="secondary-button" onClick={() => void openBilling("portal")} disabled={Boolean(billingAction)}>
                   {billingAction === "portal" ? <Loader2 className="spin" size={16} /> : <Settings2 size={16} />} Manage billing
                 </button>}
-                <a className="secondary-button" href={SUPPORT_URL}><HelpCircle size={16} /> Support</a>
               </div>
               {billingError && <p className="billing-error" role="alert">{billingError}</p>}
             </div>
@@ -2060,59 +2055,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
         </section>
       )}
 
-      {upgradePrompt && (
-        <div className="upgrade-modal-backdrop studio-upgrade" role="dialog" aria-modal="true" aria-labelledby="upgrade-title"
-          onKeyDown={(event) => { if (event.key === "Escape") closeUpgradePrompt(); }}>
-          <section className="upgrade-modal">
-            <button className="modal-close" autoFocus onClick={closeUpgradePrompt} aria-label="Close upgrade options">
-              <X size={18} />
-            </button>
-            <div className="upgrade-modal-copy">
-              <span className="upgrade-emblem" aria-hidden="true"><Crown size={24} /></span>
-              <h2 id="upgrade-title">Make it yours with Studio Pro</h2>
-              <p>{upgradePrompt}</p>
-            </div>
-            <div className="pricing-grid modal-pricing">
-              <article className="price-card free">
-                <div className="plan-card-head">
-                  <span>Lite</span>
-                  <strong>Free</strong>
-                </div>
-                <ul className="plan-feature-list">
-                  <li><CheckCircle2 size={16} /> Listen in your library</li>
-                  <li><CheckCircle2 size={16} /> Paste or record your own affirmations</li>
-                    <li><CheckCircle2 size={16} /> One custom creation per account</li>
-                  <li><CheckCircle2 size={16} /> View saved affirmations</li>
-                </ul>
-              </article>
-              <article className="price-card recommended">
-                <div className="plan-card-head">
-                  <span>Pro</span>
-                  <strong>Full studio access</strong>
-                </div>
-                <ul className="plan-feature-list">
-                  <li><CheckCircle2 size={16} /> AI affirmation generation</li>
-                  <li><CheckCircle2 size={16} /> Edit affirmations and re-export</li>
-                  <li><CheckCircle2 size={16} /> Unlimited saved subliminals</li>
-                  <li><CheckCircle2 size={16} /> Download finished audio</li>
-                  <li><CheckCircle2 size={16} /> Create playlists</li>
-                  <li><CheckCircle2 size={16} /> Layered subliminals</li>
-                  <li><CheckCircle2 size={16} /> Mix in your own music</li>
-                </ul>
-                <div className="billing-options">
-                  <button type="button" className="secondary-button" disabled={Boolean(billingAction)} onClick={() => void openBilling("monthly")}>
-                    {billingAction === "monthly" && <Loader2 className="spin" size={16} />} <span>Monthly</span><strong>$19 USD / month</strong>
-                  </button>
-                  <button type="button" className="primary-button" disabled={Boolean(billingAction)} onClick={() => void openBilling("yearly")}>
-                    {billingAction === "yearly" && <Loader2 className="spin" size={16} />} <span>Yearly · Save $129</span><strong>$99 USD / year</strong>
-                  </button>
-                </div>
-                {billingError && <p className="billing-error" role="alert">{billingError}</p>}
-              </article>
-            </div>
-          </section>
-        </div>
-      )}
+      {upgradePrompt && <StudioPricing signedIn onClose={closeUpgradePrompt} />}
 
       {streakCelebrationOpen && (
         <div className="streak-celebration" role="status" aria-live="polite">
@@ -2128,6 +2071,9 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
         </div>
       )}
 
+      <footer className="studio-support-footer">
+        <span>Have questions or need help?</span> <a href={SUPPORT_URL}>{SUPPORT_EMAIL}</a>
+      </footer>
       {status && <p className="floating-status" role="status" aria-live="polite">{status}</p>}
     </main>
   );
