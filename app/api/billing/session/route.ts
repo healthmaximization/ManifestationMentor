@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       metadata,
       client_reference_id: user.id,
       subscription_data: { metadata },
-      success_url: origin + "/studio?billing=success",
+      success_url: origin + "/studio?billing=success&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: origin + "/studio?billing=canceled"
     }, { idempotencyKey: `studio-checkout-${customerId}-${action}-${Math.floor(Date.now() / 30000)}` });
     if (!checkout.url || checkout.status !== "open") throw new Error("Stripe Checkout session is unavailable.");

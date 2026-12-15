@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2, LockKeyhole, Minus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Layers3, Loader2, LockKeyhole, Minus, Sparkles, Download, X } from "lucide-react";
 import BrandLogo from "@/components/brand-logo";
 import { SUPPORT_EMAIL, SUPPORT_URL } from "@/lib/links";
 
@@ -85,6 +85,11 @@ export default function StudioPricing({ signedIn, hasPro = false, onClose }: {
           {error && <p className="pricing-error" role="alert">{error}</p>}
         </div>
         {!hasPro && <p className="pricing-billing-note"><LockKeyhole size={14} /> Billed {yearly ? "yearly" : "monthly"} through Stripe</p>}
+        <ul className="pricing-pro-highlights">
+          <li><Sparkles size={17} /> AI affirmations</li>
+          <li><Layers3 size={17} /> Layered audio</li>
+          <li><Download size={17} /> Unlimited exports</li>
+        </ul>
         <a className="pricing-jump" href="#studio-plan-comparison">Compare Lite and Pro <ChevronDown size={16} /></a>
       </section>
       <section id="studio-plan-comparison" className="pricing-comparison" aria-labelledby="pricing-comparison-title">

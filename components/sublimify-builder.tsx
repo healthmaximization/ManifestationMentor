@@ -469,13 +469,17 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
   const [billingAction, setBillingAction] = useState<"portal" | "">("");
   const [billingError, setBillingError] = useState("");
   const [billingNoticeDismissed, setBillingNoticeDismissed] = useState(false);
+  const [billingWaitExpired, setBillingWaitExpired] = useState(false);
 
   useEffect(() => {
     if (billing !== "success" || hasPro || billingNoticeDismissed) return;
     let remaining = 10;
     const timer = window.setInterval(() => {
       router.refresh();
-      if (--remaining === 0) window.clearInterval(timer);
+      if (--remaining === 0) {
+        window.clearInterval(timer);
+        setBillingWaitExpired(true);
+      }
     }, 2500);
     return () => window.clearInterval(timer);
   }, [billing, hasPro, billingNoticeDismissed, router]);
@@ -1560,7 +1564,10 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
       {screen === "library" && (
         <section className="subliminal-library">
           {billing && !billingNoticeDismissed && <div className="billing-notice" role="status">
-            <span>{billing === "canceled" ? "Checkout was closed." : hasPro ? "Your Studio Pro access is active." : "Waiting for Stripe to confirm your subscription."}</span>
+            <span>{billing === "canceled" ? "Checkout was closed." : hasPro ? "Your Studio Pro access is active." : billingWaitExpired
+              ? "Your subscription is still pending. If Stripe charged you, check again or contact support before paying again."
+              : "Waiting for Stripe to confirm your subscription."}</span>
+            {billing === "success" && !hasPro && billingWaitExpired && <button className="secondary-button" onClick={() => router.refresh()}>Check again</button>}
             <button type="button" className="icon-button" aria-label="Dismiss billing notice" onClick={() => {
               setBillingNoticeDismissed(true);
               router.replace("/studio", { scroll: false });

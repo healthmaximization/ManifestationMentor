@@ -34,7 +34,8 @@ export async function syncStripeSubscription(subscription: Stripe.Subscription, 
   const { data: customer, error: customerError } = await admin.from("studio_stripe_customers")
     .select("user_id").eq("customer_id", customerId).maybeSingle();
   if (customerError) throw customerError;
-  if (customer?.user_id !== userId) return;
+  if (!customer) throw new Error("Studio Stripe customer mapping is missing.");
+  if (customer.user_id !== userId) throw new Error("Studio Stripe customer mapping does not match the subscription.");
   const { error } = await admin.rpc("sync_studio_stripe_subscription", {
     p_subscription_id: subscription.id,
     p_user_id: userId,

@@ -6765,6 +6765,34 @@ select:hover {
 .pricing-checkout .primary-button {
   width: 100%;
   min-height: 48px;
+  box-shadow: 0 8px 28px #8f61fc55;
+}
+
+.pricing-pro-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 24px;
+  margin: 24px auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pricing-pro-highlights li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #e7d8f8;
+  font-size: 13px;
+}
+
+.pricing-pro-highlights svg { color: #cfacff; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pricing-checkout .primary-button:hover:not(:disabled) {
+    box-shadow: 0 12px 40px #9b64ff81;
+  }
+  .pricing-comparison tbody tr:hover { background-color: #b291f60d; }
 }
 
 .pricing-intro .pricing-billing-note,
