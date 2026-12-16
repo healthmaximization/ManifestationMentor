@@ -653,9 +653,9 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
   }
 
   function handleWizardKeyDown(event: React.KeyboardEvent<HTMLElement>) {
-    if (event.key !== "Enter" || activeStep === "export" || !canContinue()) return;
+    if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing || activeStep === "export" || !canContinue()) return;
     const target = event.target as HTMLElement;
-    if (target.tagName === "TEXTAREA" || target.isContentEditable) return;
+    if (target.closest("button, a, textarea, select, summary, audio, [contenteditable], input[type=range], input[type=file]")) return;
     event.preventDefault();
     goNext();
   }
@@ -1172,25 +1172,42 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
   }
 
   async function startRecording() {
+    if (mediaRecorderRef.current?.state === "recording" || loading === "microphone") return;
+    setLoading("microphone");
+    let stream: MediaStream | undefined;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const tracks = stream.getTracks();
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => chunksRef.current.push(event.data);
+      recorder.onstop = () => {
+        tracks.forEach((track) => track.stop());
+        setRecording(false);
+        const audio = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        if (audio.size) setRecordedBlob(audio);
+        else setStatus("The recording was empty. Please try again.");
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setRecording(true);
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      setStatus(error instanceof DOMException && error.name === "NotAllowedError"
+        ? "Allow microphone access in your browser to record."
+        : "Could not start recording. Check your microphone and try again.");
+      return;
+    } finally {
+      setLoading("");
+    }
     setVoiceChoice("record");
     setShowRecordingScript(true);
     setTtsBlob(null);
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const recorder = new MediaRecorder(stream);
-    chunksRef.current = [];
-    recorder.ondataavailable = (event) => chunksRef.current.push(event.data);
-    recorder.onstop = () => {
-      setRecordedBlob(new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" }));
-      stream.getTracks().forEach((track) => track.stop());
-    };
-    mediaRecorderRef.current = recorder;
-    recorder.start();
-    setRecording(true);
   }
 
   function stopRecording() {
-    mediaRecorderRef.current?.stop();
-    setRecording(false);
+    const recorder = mediaRecorderRef.current;
+    if (recorder?.state === "recording") recorder.stop();
   }
 
   function toggleRecording() {
@@ -1334,7 +1351,7 @@ export default function SublimifyBuilder({ userEmail, accountLabel, owner, hasPr
       const music = new Audio(musicUrl);
       music.loop = true;
       music.volume = Math.min(1, soundVolume);
-      music.play();
+      void music.play().catch(() => setStatus("Could not play the custom audio in preview."));
       audios.push(music);
       urls.push(musicUrl);
       musicAudio = music;
